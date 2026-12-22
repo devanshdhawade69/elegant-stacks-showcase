@@ -339,10 +339,6 @@ const WarpText = ({
 
     let renderer: Renderer;
     let gl: OGLRenderingContext;
-    let program: Program;
-    let geometry: Triangle;
-    let mesh: Mesh;
-    let texture: Texture;
     let resizeObserver: ResizeObserver | null = null;
     let intersectionObserver: IntersectionObserver | null = null;
     let raf = 0;
@@ -351,7 +347,9 @@ const WarpText = ({
     let visible = true;
     let pageVisible = !document.hidden;
     let reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    let rasterVersion = 0;
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let lastDpr = 0;
 
     const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, active: 0, activeTarget: 0 };
     const startTime = performance.now();
@@ -362,7 +360,7 @@ const WarpText = ({
         alpha: true,
         premultipliedAlpha: false,
         antialias: true,
-        dpr: Math.min(window.devicePixelRatio || 1, 2)
+        dpr: Math.min(window.devicePixelRatio || 1, 1.5)
       });
       gl = renderer.gl;
     } catch (error) {
@@ -380,7 +378,7 @@ const WarpText = ({
     canvas.setAttribute('aria-hidden', 'true');
     container.appendChild(canvas);
 
-    texture = new Texture(gl, {
+    const texture = new Texture(gl, {
       generateMipmaps: false,
       minFilter: gl.LINEAR,
       magFilter: gl.LINEAR,
@@ -388,8 +386,8 @@ const WarpText = ({
       wrapT: gl.CLAMP_TO_EDGE
     });
 
-    geometry = new Triangle(gl);
-    program = new Program(gl, {
+    const geometry = new Triangle(gl);
+    const program = new Program(gl, {
       vertex,
       fragment,
       transparent: true,
@@ -411,12 +409,14 @@ const WarpText = ({
         uMotion: { value: reduceMotion ? 0 : 1 }
       }
     });
-    mesh = new Mesh(gl, { geometry, program });
+    const mesh = new Mesh(gl, { geometry, program });
 
     const renderOnce = () => {
       if (disposed || contextLost) return;
       renderer.render({ scene: mesh });
     };
+
+    let rasterVersion = 0;
 
     const rasterize = async () => {
       const version = ++rasterVersion;
@@ -432,7 +432,7 @@ const WarpText = ({
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const textCanvas = buildTextCanvas({
         container,
         width: rect.width,
@@ -449,8 +449,15 @@ const WarpText = ({
       if (disposed || contextLost) return;
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
+      const nextWidth = Math.round(rect.width);
+      const nextHeight = Math.round(rect.height);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (nextWidth === lastWidth && nextHeight === lastHeight && nextDpr === lastDpr) return;
 
-      renderer.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      lastWidth = nextWidth;
+      lastHeight = nextHeight;
+      lastDpr = nextDpr;
+      renderer.dpr = nextDpr;
       renderer.setSize(rect.width, rect.height);
       program.uniforms.uResolution.value[0] = gl.drawingBufferWidth;
       program.uniforms.uResolution.value[1] = gl.drawingBufferHeight;

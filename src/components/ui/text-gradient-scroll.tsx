@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useRef } from "react";
-import { motion, MotionValue, useScroll, useTransform } from "framer-motion";
+import { m, MotionValue, useScroll, useTransform } from "motion/react";
 import { cn } from "@/lib/utils";
 
 type TextOpacityEnum = "none" | "soft" | "medium";
@@ -46,7 +46,7 @@ function useGradientScroll() {
 export default function TextGradientScroll({
   text,
   className,
-  type = "letter",
+  type = "word",
   textOpacity = "soft"
 }: TextGradientScrollType) {
   const ref = useRef<HTMLParagraphElement>(null);
@@ -80,11 +80,21 @@ export default function TextGradientScroll({
 
 const Word = ({ children, progress, range }: WordType) => {
   const opacity = useTransform(progress, range, [0, 1]);
+  const { textOpacity } = useGradientScroll();
 
   return (
     <span className="relative me-2 mt-2">
-      <span style={{ position: "absolute", opacity: 0.1 }}>{children}</span>
-      <motion.span style={{ transition: "all .5s", opacity: opacity }}>{children}</motion.span>
+      <span
+        aria-hidden="true"
+        className={cn("absolute", {
+          "opacity-0": textOpacity == "none",
+          "opacity-10": textOpacity == "soft",
+          "opacity-30": textOpacity == "medium"
+        })}
+      >
+        {children}
+      </span>
+      <m.span style={{ opacity }}>{children}</m.span>
     </span>
   );
 };
@@ -117,6 +127,7 @@ const Char = ({ children, progress, range }: CharType) => {
   return (
     <span>
       <span
+        aria-hidden="true"
         className={cn("absolute", {
           "opacity-0": textOpacity == "none",
           "opacity-10": textOpacity == "soft",
@@ -124,13 +135,9 @@ const Char = ({ children, progress, range }: CharType) => {
         })}>
         {children}
       </span>
-      <motion.span
-        style={{
-          transition: "all .5s",
-          opacity: opacity
-        }}>
+      <m.span style={{ opacity }}>
         {children}
-      </motion.span>
+      </m.span>
     </span>
   );
 }

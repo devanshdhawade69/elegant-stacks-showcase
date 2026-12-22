@@ -3,16 +3,31 @@ import { toast } from "sonner";
 import { Send } from "lucide-react";
 import AnimatedText from "../animatedText";
 
-function Field({ label, name, type = "text", placeholder, }: { label: string; name: string; type?: string; placeholder?: string; }) {
+function Field({
+  label,
+  name,
+  type = "text",
+  placeholder,
+  autoComplete,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  placeholder?: string;
+  autoComplete?: string;
+}) {
+  const id = `contact-${name}`;
   return (
     <div>
-      <label className="block text-xs uppercase tracking-wider text-card-foreground/70 mb-2">
+      <label htmlFor={id} className="block text-xs uppercase tracking-wider text-card-foreground/70 mb-2">
         {label}
       </label>
       <input
+        id={id}
         type={type}
         name={name}
         required
+        autoComplete={autoComplete}
         placeholder={placeholder}
         className="w-full rounded-xl bg-background/20 border border-card-foreground/15 px-4 py-3 2xl:py-5 text-card-foreground 2xl:text-lg placeholder:text-card-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/60"
       />
@@ -48,14 +63,15 @@ export function Contact() {
       >
 
         <div className="grid md:grid-cols-2 gap-6">
-          <Field label="Name" name="name" placeholder="Jane Doe" />
-          <Field label="Email" name="email" type="email" placeholder="jane@studio.com" />
+          <Field label="Name" name="name" autoComplete="name" placeholder="Jane Doe" />
+          <Field label="Email" name="email" type="email" autoComplete="email" placeholder="jane@studio.com" />
         </div>
         <div>
-          <label className="block text-xs uppercase tracking-wider text-card-foreground/70 mb-2">
+          <label htmlFor="contact-message" className="block text-xs uppercase tracking-wider text-card-foreground/70 mb-2">
             Message
           </label>
           <textarea
+            id="contact-message"
             name="message"
             required
             rows={5}

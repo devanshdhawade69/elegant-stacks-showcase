@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
-import { Mesh, Program, Renderer, Triangle } from 'ogl';
 
 const MAX_POINTS = 64;
 
@@ -110,6 +109,7 @@ float filmGrain(vec2 p, float time) {
 }
 
 void main() {
+  if (uFade <= 0.001 || uOpacity <= 0.001) discard;
   vec2 pixel = vUv * uResolution;
   float denominator = max(uPointCount - 1.0, 1.0);
   float strongest = 0.0;
@@ -119,7 +119,7 @@ void main() {
 
   for (int i = 0; i < MAX_POINTS - 1; i++) {
     float index = float(i);
-    float active = 1.0 - step(uPointCount - 1.0, index);
+    if (index >= uPointCount - 1.0) break;
     vec2 start = uPoints[i];
     vec2 end = uPoints[i + 1];
     vec2 toPixel = pixel - start;
@@ -134,11 +134,11 @@ void main() {
     float core = exp(-pow(distanceToTrail / max(width, 0.5), 2.0) * 2.5);
     float pulseAmount = min(abs(uPulseSpeed), 1.0);
     float pulse = 1.0 + sin(uTime * uPulseSpeed * 3.0 - progress * 11.0) * 0.16 * pulseAmount;
-    float intensity = (core + beam * uGlowIntensity * 0.55) * life * pulse * active;
+    float intensity = (core + beam * uGlowIntensity * 0.55) * life * pulse;
     vec3 segmentColor = mix(uColor, uSecondaryColor, progress);
 
     strongest = max(strongest, intensity);
-    strongestCore = max(strongestCore, core * life * active);
+    strongestCore = max(strongestCore, core * life);
     colorSum += segmentColor * intensity;
     colorWeight += intensity;
   }
@@ -226,49 +226,16 @@ const GlowCursor = ({
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    if (!container || !canvas) return;
+    if (!container || !canvas || typeof window === 'undefined') return;
 
-    const initialConfig = propsRef.current;
-    const renderer = new Renderer({
-      canvas,
-      alpha: true,
-      dpr: Math.min(window.devicePixelRatio || 1, initialConfig.maxDevicePixelRatio)
-    });
-    const gl = renderer.gl;
-    gl.clearColor(0, 0, 0, 0);
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const hasFinePointer = window.matchMedia?.('(pointer: fine)').matches;
+    if (reduceMotion || !hasFinePointer || !propsRef.current.enabled) return;
 
     const pointData = Array(MAX_POINTS * 2).fill(0);
     const points = Array.from({ length: MAX_POINTS }, () => ({ x: 0, y: 0 }));
     const target = { x: 0, y: 0 };
     const head = { x: 0, y: 0 };
-
-    const program = new Program(gl, {
-      vertex: VERTEX_SHADER,
-      fragment: FRAGMENT_SHADER,
-      uniforms: {
-        uResolution: { value: [1, 1] },
-        uPoints: { value: pointData },
-        uPointCount: { value: initialConfig.trailLength },
-        uColor: { value: hexToRgb(initialConfig.color) },
-        uSecondaryColor: { value: hexToRgb(initialConfig.secondaryColor) },
-        uTrailWidth: { value: initialConfig.trailWidth },
-        uTaper: { value: initialConfig.trailTaper },
-        uGlowIntensity: { value: initialConfig.glowIntensity },
-        uGlowSpread: { value: initialConfig.glowSpread },
-        uHotspot: { value: initialConfig.hotspot },
-        uBrightness: { value: initialConfig.brightness },
-        uOpacity: { value: initialConfig.opacity },
-        uPulseSpeed: { value: initialConfig.pulseSpeed },
-        uNoiseStrength: { value: initialConfig.noiseStrength },
-        uNormalBlend: { value: initialConfig.blendMode === 'normal' ? 1 : 0 },
-        uTime: { value: 0 },
-        uFade: { value: 0 }
-      },
-      transparent: true,
-      depthTest: false,
-      depthWrite: false
-    });
-    const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
 
     let width = 1;
     let height = 1;
@@ -279,13 +246,11 @@ const GlowCursor = ({
     let lastFrameTime = performance.now();
     let raf = 0;
     let destroyed = false;
-
-    const resize = () => {
-      width = Math.max(window.innerWidth, 1);
-      height = Math.max(window.innerHeight, 1);
-      renderer.setSize(width, height);
-      program.uniforms.uResolution.value = [width, height];
-    };
+    let initializing = false;
+    let pageVisible = !document.hidden;
+    let cleanupWebGL: (() => void) | null = null;
+    let renderFrame: ((now: number) => void) | null = null;
+    let handleResize: (() => void) | null = null;
 
     const initializeTrail = (x: number, y: number) => {
       target.x = x;
@@ -300,7 +265,139 @@ const GlowCursor = ({
       fade = 1;
     };
 
+    const scheduleFrame = () => {
+      if (destroyed || raf || !pageVisible || !renderFrame) return;
+      lastFrameTime = performance.now();
+      raf = requestAnimationFrame(renderFrame);
+    };
+
+    const initWebGL = async () => {
+      if (initializing || destroyed || renderFrame) return;
+      initializing = true;
+      try {
+        const { Mesh, Program, Renderer, Triangle } = await import('ogl');
+        if (destroyed) return;
+
+        const initialConfig = propsRef.current;
+        const renderer = new Renderer({
+          canvas,
+          alpha: true,
+          dpr: Math.min(window.devicePixelRatio || 1, initialConfig.maxDevicePixelRatio)
+        });
+        const gl = renderer.gl;
+        gl.clearColor(0, 0, 0, 0);
+
+        const program = new Program(gl, {
+          vertex: VERTEX_SHADER,
+          fragment: FRAGMENT_SHADER,
+          uniforms: {
+            uResolution: { value: [1, 1] },
+            uPoints: { value: pointData },
+            uPointCount: { value: initialConfig.trailLength },
+            uColor: { value: hexToRgb(initialConfig.color) },
+            uSecondaryColor: { value: hexToRgb(initialConfig.secondaryColor) },
+            uTrailWidth: { value: initialConfig.trailWidth },
+            uTaper: { value: initialConfig.trailTaper },
+            uGlowIntensity: { value: initialConfig.glowIntensity },
+            uGlowSpread: { value: initialConfig.glowSpread },
+            uHotspot: { value: initialConfig.hotspot },
+            uBrightness: { value: initialConfig.brightness },
+            uOpacity: { value: initialConfig.opacity },
+            uPulseSpeed: { value: initialConfig.pulseSpeed },
+            uNoiseStrength: { value: initialConfig.noiseStrength },
+            uNormalBlend: { value: initialConfig.blendMode === 'normal' ? 1 : 0 },
+            uTime: { value: 0 },
+            uFade: { value: 0 }
+          },
+          transparent: true,
+          depthTest: false,
+          depthWrite: false
+        });
+        const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
+
+        handleResize = () => {
+          width = Math.max(window.innerWidth, 1);
+          height = Math.max(window.innerHeight, 1);
+          renderer.setSize(width, height);
+          program.uniforms.uResolution.value = [width, height];
+        };
+
+        renderFrame = (now: number) => {
+          raf = 0;
+          if (destroyed || !pageVisible) return;
+          const config = propsRef.current;
+          const delta = Math.min((now - lastFrameTime) / 16.667, 3);
+          lastFrameTime = now;
+
+          if (initialized) {
+            const headEase = 1 - Math.pow(1 - clamp(config.followSpeed, 0.01, 0.99), delta);
+            const chainBase = clamp(0.28 + config.followSpeed * 0.35, 0.08, 0.92);
+            const chainEase = 1 - Math.pow(1 - chainBase, delta);
+            head.x += (target.x - head.x) * headEase;
+            head.y += (target.y - head.y) * headEase;
+            points[0].x = head.x;
+            points[0].y = head.y;
+
+            for (let i = 1; i < MAX_POINTS; i++) {
+              points[i].x += (points[i - 1].x - points[i].x) * chainEase;
+              points[i].y += (points[i - 1].y - points[i].y) * chainEase;
+            }
+
+            for (let i = 0; i < MAX_POINTS; i++) {
+              pointData[i * 2] = points[i].x;
+              pointData[i * 2 + 1] = points[i].y;
+            }
+          }
+
+          const idleFor = now - lastInputTime;
+          const shouldFade = config.idleFade && (!pointerInside || idleFor > config.idleTimeout);
+          const fadeStep = (16.667 * delta) / Math.max(config.fadeDuration, 16);
+          const fadeTarget = initialized && config.enabled && !shouldFade ? 1 : 0;
+          fade += (fadeTarget - fade) * Math.min(1, fadeStep * 7);
+
+          if (fade <= 0.001 && fadeTarget === 0) {
+            fade = 0;
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            return;
+          }
+
+          program.uniforms.uPointCount.value = clamp(Math.round(config.trailLength), 2, MAX_POINTS);
+          program.uniforms.uColor.value = hexToRgb(config.color);
+          program.uniforms.uSecondaryColor.value = hexToRgb(config.secondaryColor);
+          program.uniforms.uTrailWidth.value = Math.max(config.trailWidth, 0.1);
+          program.uniforms.uTaper.value = clamp(config.trailTaper, 0, 1);
+          program.uniforms.uGlowIntensity.value = Math.max(config.glowIntensity, 0);
+          program.uniforms.uGlowSpread.value = Math.max(config.glowSpread, 0);
+          program.uniforms.uHotspot.value = clamp(config.hotspot, 0, 1);
+          program.uniforms.uBrightness.value = Math.max(config.brightness, 0);
+          program.uniforms.uOpacity.value = clamp(config.opacity, 0, 1);
+          program.uniforms.uPulseSpeed.value = config.pulseSpeed;
+          program.uniforms.uNoiseStrength.value = clamp(config.noiseStrength, 0, 1);
+          program.uniforms.uNormalBlend.value = config.blendMode === 'normal' ? 1 : 0;
+          program.uniforms.uTime.value = now * 0.001;
+          program.uniforms.uFade.value = fade;
+
+          renderer.render({ scene: mesh });
+          if (!destroyed && pageVisible) raf = requestAnimationFrame(renderFrame!);
+        };
+
+        cleanupWebGL = () => {
+          mesh.geometry.remove();
+          program.remove();
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+        };
+
+        handleResize();
+        if (initialized && propsRef.current.enabled) {
+          scheduleFrame();
+        }
+      } finally {
+        initializing = false;
+      }
+    };
+
     const updatePointer = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
       const x = clamp(event.clientX, 0, window.innerWidth);
       const y = clamp(window.innerHeight - event.clientY, 0, window.innerHeight);
       if (!initialized) initializeTrail(x, y);
@@ -308,6 +405,11 @@ const GlowCursor = ({
       target.y = y;
       pointerInside = true;
       lastInputTime = performance.now();
+      if (!renderFrame) {
+        void initWebGL();
+      } else {
+        scheduleFrame();
+      }
     };
 
     const onPointerLeave = () => {
@@ -315,75 +417,35 @@ const GlowCursor = ({
       lastInputTime = performance.now();
     };
 
-    const render = (now: number) => {
-      if (destroyed) return;
-      const config = propsRef.current;
-      const delta = Math.min((now - lastFrameTime) / 16.667, 3);
-      lastFrameTime = now;
-
-      if (initialized) {
-        const headEase = 1 - Math.pow(1 - clamp(config.followSpeed, 0.01, 0.99), delta);
-        const chainBase = clamp(0.28 + config.followSpeed * 0.35, 0.08, 0.92);
-        const chainEase = 1 - Math.pow(1 - chainBase, delta);
-        head.x += (target.x - head.x) * headEase;
-        head.y += (target.y - head.y) * headEase;
-        points[0].x = head.x;
-        points[0].y = head.y;
-
-        for (let i = 1; i < MAX_POINTS; i++) {
-          points[i].x += (points[i - 1].x - points[i].x) * chainEase;
-          points[i].y += (points[i - 1].y - points[i].y) * chainEase;
-        }
-
-        for (let i = 0; i < MAX_POINTS; i++) {
-          pointData[i * 2] = points[i].x;
-          pointData[i * 2 + 1] = points[i].y;
-        }
-      }
-
-      const idleFor = now - lastInputTime;
-      const shouldFade = config.idleFade && (!pointerInside || idleFor > config.idleTimeout);
-      const fadeStep = (16.667 * delta) / Math.max(config.fadeDuration, 16);
-      const fadeTarget = initialized && config.enabled && !shouldFade ? 1 : 0;
-      fade += (fadeTarget - fade) * Math.min(1, fadeStep * 7);
-
-      program.uniforms.uPointCount.value = clamp(Math.round(config.trailLength), 2, MAX_POINTS);
-      program.uniforms.uColor.value = hexToRgb(config.color);
-      program.uniforms.uSecondaryColor.value = hexToRgb(config.secondaryColor);
-      program.uniforms.uTrailWidth.value = Math.max(config.trailWidth, 0.1);
-      program.uniforms.uTaper.value = clamp(config.trailTaper, 0, 1);
-      program.uniforms.uGlowIntensity.value = Math.max(config.glowIntensity, 0);
-      program.uniforms.uGlowSpread.value = Math.max(config.glowSpread, 0);
-      program.uniforms.uHotspot.value = clamp(config.hotspot, 0, 1);
-      program.uniforms.uBrightness.value = Math.max(config.brightness, 0);
-      program.uniforms.uOpacity.value = clamp(config.opacity, 0, 1);
-      program.uniforms.uPulseSpeed.value = config.pulseSpeed;
-      program.uniforms.uNoiseStrength.value = clamp(config.noiseStrength, 0, 1);
-      program.uniforms.uNormalBlend.value = config.blendMode === 'normal' ? 1 : 0;
-      program.uniforms.uTime.value = now * 0.001;
-      program.uniforms.uFade.value = fade;
-
-      renderer.render({ scene: mesh });
-      if (!destroyed) raf = requestAnimationFrame(render);
+    const onWindowResize = () => {
+      handleResize?.();
     };
 
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    container.addEventListener('pointermove', updatePointer);
-    container.addEventListener('pointerenter', updatePointer);
-    container.addEventListener('pointerleave', onPointerLeave);
-    resize();
-    raf = requestAnimationFrame(render);
+    const onVisibilityChange = () => {
+      pageVisible = !document.hidden;
+      if (!pageVisible && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (pageVisible && (pointerInside || fade > 0.001)) {
+        scheduleFrame();
+      }
+    };
+
+    window.addEventListener('resize', onWindowResize, { passive: true });
+    container.addEventListener('pointermove', updatePointer, { passive: true });
+    container.addEventListener('pointerenter', updatePointer, { passive: true });
+    container.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       destroyed = true;
-      cancelAnimationFrame(raf);
-      resizeObserver.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onWindowResize);
       container.removeEventListener('pointermove', updatePointer);
       container.removeEventListener('pointerenter', updatePointer);
       container.removeEventListener('pointerleave', onPointerLeave);
-      mesh.geometry.remove();
-      program.remove();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      cleanupWebGL?.();
     };
   }, [maxDevicePixelRatio]);
 

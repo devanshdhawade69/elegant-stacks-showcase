@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { cn } from "@/lib/utils";
 
 type Theme = "light" | "dark";
@@ -53,7 +53,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         <path d="M19.8 28.3h-7.6" />
         <path d="M19.8 29.5h-7.6" />
         <path d="M19.8 30.7h-7.6" />
-        <motion.path
+        <m.path
           animate={{
             pathLength: isDark ? 0 : 1,
             opacity: isDark ? 0 : 1,
@@ -63,7 +63,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
           fill="none"
           d="M14.6 27.1c0-3.4 0-6.8-.1-10.2-.2-1-1.1-1.7-2-1.7-1.2-.1-2.3 1-2.2 2.3.1 1 .9 1.9 2.1 2h7.2c1.1-.1 2-1 2.1-2 .1-1.2-1-2.3-2.2-2.3-.9 0-1.7.7-2 1.7 0 3.4 0 6.8-.1 10.2"
         />
-        <motion.g
+        <m.g
           animate={{
             scale: isDark ? 0.5 : 1,
             opacity: isDark ? 0 : 1,
@@ -75,7 +75,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
           <path pathLength="1" d="m22.6 9 3.7-3.6" />
           <path pathLength="1" d="M9.4 9 5.7 5.4" />
           <path pathLength="1" d="M5.7 15.8H.6" />
-        </motion.g>
+        </m.g>
       </svg>
     </button>
   );

@@ -137,6 +137,10 @@ type RippleQuality = 'low' | 'medium' | 'high';
 
 export interface RippleDistortionProps {
   src?: string;
+  alt?: string;
+  width?: number;
+  height?: number;
+  fetchPriority?: 'high' | 'low' | 'auto';
   brushSize?: number;
   strength?: number;
   swirl?: number;
@@ -218,8 +222,21 @@ const hexToRGB = (hex: string): [number, number, number] => {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
+const isCrossOriginSrc = (src: string): boolean => {
+  if (!src || typeof window === 'undefined') return false;
+  try {
+    return new URL(src, window.location.href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+};
+
 const RippleDistortion = ({
   src = '',
+  alt = '',
+  width,
+  height,
+  fetchPriority = 'auto',
   brushSize = 150,
   strength = 0.2,
   swirl = 1,
@@ -241,6 +258,8 @@ const RippleDistortion = ({
   style
 }: RippleDistortionProps) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const configRef = useRef<WaveConfig>({} as WaveConfig);
   const uniformsRef = useRef<RippleUniforms | null>(null);
 
@@ -248,7 +267,9 @@ const RippleDistortion = ({
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
+    const canvas = canvasRef.current;
+    const imgEl = imgRef.current;
+    if (!mount || !canvas) return;
 
     const reduceMotion =
       typeof window !== 'undefined' &&
@@ -256,17 +277,13 @@ const RippleDistortion = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const renderer = new Renderer({
+      canvas,
       alpha: false,
       antialias: false,
-      dpr: Math.min(window.devicePixelRatio || 1, 2)
+      dpr: Math.min(window.devicePixelRatio || 1, 1.5)
     });
     const gl = renderer.gl;
     gl.clearColor(0, 0, 0, 1);
-    const canvas = gl.canvas;
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
-    mount.appendChild(canvas);
 
     const imageTexture = new Texture(gl, {
       generateMipmaps: false,
@@ -277,15 +294,7 @@ const RippleDistortion = ({
     });
 
     let disposed = false;
-    const image = new window.Image();
-    image.crossOrigin = 'anonymous';
-    image.decoding = 'async';
-    image.onload = () => {
-      if (disposed) return;
-      imageTexture.image = image;
-      compositeUniforms.uTextureSize.value = [image.naturalWidth || 1, image.naturalHeight || 1];
-    };
-    if (src) image.src = src;
+    let textureReady = false;
 
     const offsets = new Float32Array(MAX_WAVES * 2);
     const scales = new Float32Array(MAX_WAVES * 2);
@@ -361,25 +370,34 @@ const RippleDistortion = ({
 
     uniformsRef.current = { wave: waveUniforms, composite: compositeUniforms };
 
-    let width = 1;
-    let height = 1;
+    let widthPx = 1;
+    let heightPx = 1;
+    let visible = true;
+    let pageVisible = !document.hidden;
+    let hasActiveWaves = false;
+    let needsRender = false;
+    let raf = 0;
+    let previousTime = 0;
 
     const resize = () => {
-      width = Math.max(1, mount.clientWidth);
-      height = Math.max(1, mount.clientHeight);
-      renderer.setSize(width, height);
-      compositeUniforms.uResolution.value = [width, height];
+      const nextWidth = Math.max(1, mount.clientWidth);
+      const nextHeight = Math.max(1, mount.clientHeight);
+      if (nextWidth === widthPx && nextHeight === heightPx && compositeUniforms.uResolution.value[0] === nextWidth) {
+        return;
+      }
+      widthPx = nextWidth;
+      heightPx = nextHeight;
+      renderer.setSize(widthPx, heightPx);
+      compositeUniforms.uResolution.value = [widthPx, heightPx];
 
       const scale = QUALITY_SCALE[quality] || QUALITY_SCALE.high;
-      const fieldW = Math.max(2, Math.round(width * scale));
-      const fieldH = Math.max(2, Math.round(height * scale));
+      const fieldW = Math.max(2, Math.round(widthPx * scale));
+      const fieldH = Math.max(2, Math.round(heightPx * scale));
       displacementTarget.setSize(fieldW, fieldH);
       compositeUniforms.uTexel.value = [1 / fieldW, 1 / fieldH];
+      needsRender = true;
+      scheduleLoop();
     };
-
-    const ro = new ResizeObserver(resize);
-    ro.observe(mount);
-    resize();
 
     const setNewWave = (x: number, y: number, power: number) => {
       const cfg = configRef.current;
@@ -391,6 +409,9 @@ const RippleDistortion = ({
       wave.target = START_SCALE * Math.max(1, cfg.spread) * power;
       wave.size = Math.max(1, cfg.brushSize);
       wave.opacity = 1;
+      hasActiveWaves = true;
+      needsRender = true;
+      scheduleLoop();
     };
 
     const localPoint = (clientX: number, clientY: number): [number, number] | null => {
@@ -407,7 +428,7 @@ const RippleDistortion = ({
 
     const onMove = (event: PointerEvent) => {
       const cfg = configRef.current;
-      if (!cfg.enabled || reduceMotion || cfg.trigger === 'click') return;
+      if (!cfg.enabled || reduceMotion || cfg.trigger === 'click' || !visible) return;
       const point = localPoint(event.clientX, event.clientY);
       if (!point) return;
       const step = Math.max(1, cfg.spacing);
@@ -420,26 +441,22 @@ const RippleDistortion = ({
 
     const onDown = (event: PointerEvent) => {
       const cfg = configRef.current;
-      if (!cfg.enabled || reduceMotion || cfg.trigger === 'hover') return;
+      if (!cfg.enabled || reduceMotion || cfg.trigger === 'hover' || !visible) return;
       const point = localPoint(event.clientX, event.clientY);
       if (!point) return;
       setNewWave(point[0], point[1], Math.max(1, cfg.clickStrength));
     };
 
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerdown', onDown, { passive: true });
-
-    let raf = 0;
-    let previousTime = 0;
-
     const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
+      raf = 0;
+      if (disposed || !visible || !pageVisible) return;
       const delta = previousTime ? Math.min(0.05, (now - previousTime) / 1000) : 0;
       previousTime = now;
       const cfg = configRef.current;
 
       const growth = reduceMotion ? 0 : 1 - Math.exp(-delta * 1.09);
       const decay = reduceMotion ? 1 : Math.exp((-delta * LIFE_CONSTANT) / Math.max(0.15, cfg.fade));
+      let anyAlive = false;
 
       for (let i = 0; i < MAX_WAVES; i += 1) {
         const wave = waves[i];
@@ -457,31 +474,103 @@ const RippleDistortion = ({
           continue;
         }
 
+        anyAlive = true;
         const half = (wave.scale * wave.size) / 2;
-        offsets[i * 2] = (wave.x / width) * 2 - 1;
-        offsets[i * 2 + 1] = (wave.y / height) * 2 - 1;
-        scales[i * 2] = (half / width) * 2;
-        scales[i * 2 + 1] = (half / height) * 2;
+        offsets[i * 2] = (wave.x / widthPx) * 2 - 1;
+        offsets[i * 2 + 1] = (wave.y / heightPx) * 2 - 1;
+        scales[i * 2] = (half / widthPx) * 2;
+        scales[i * 2 + 1] = (half / heightPx) * 2;
         opacities[i] = wave.opacity;
       }
 
-      geometry.attributes.iOffset.needsUpdate = true;
-      geometry.attributes.iScale.needsUpdate = true;
-      geometry.attributes.iOpacity.needsUpdate = true;
+      hasActiveWaves = anyAlive;
+      needsRender = false;
 
-      renderer.render({ scene: waveMesh, target: displacementTarget, clear: true });
-      renderer.render({ scene: compositeMesh });
+      if (textureReady) {
+        geometry.attributes.iOffset.needsUpdate = true;
+        geometry.attributes.iScale.needsUpdate = true;
+        geometry.attributes.iOpacity.needsUpdate = true;
+
+        renderer.render({ scene: waveMesh, target: displacementTarget, clear: true });
+        renderer.render({ scene: compositeMesh });
+        canvas.style.opacity = '1';
+      }
+
+      if (hasActiveWaves && !disposed && visible && pageVisible) {
+        raf = requestAnimationFrame(loop);
+      } else {
+        previousTime = 0;
+      }
     };
-    raf = requestAnimationFrame(loop);
+
+    function scheduleLoop() {
+      if (raf || disposed || !visible || !pageVisible) return;
+      if (!hasActiveWaves && !needsRender) return;
+      raf = requestAnimationFrame(loop);
+    }
+
+    const syncTextureFromImage = () => {
+      if (disposed || !imgEl || !imgEl.naturalWidth) return;
+      imageTexture.image = imgEl;
+      imageTexture.needsUpdate = true;
+      compositeUniforms.uTextureSize.value = [imgEl.naturalWidth || 1, imgEl.naturalHeight || 1];
+      textureReady = true;
+      needsRender = true;
+      scheduleLoop();
+    };
+
+    if (imgEl) {
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        syncTextureFromImage();
+      } else {
+        imgEl.addEventListener('load', syncTextureFromImage);
+      }
+    }
+
+    const onVisibilityChange = () => {
+      pageVisible = !document.hidden;
+      if (!pageVisible && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        previousTime = 0;
+      } else if (pageVisible) {
+        scheduleLoop();
+      }
+    };
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (!visible && raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          previousTime = 0;
+        } else if (visible) {
+          scheduleLoop();
+        }
+      },
+      { threshold: 0 }
+    );
+    io.observe(mount);
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(mount);
+    resize();
+
+    mount.addEventListener('pointermove', onMove, { passive: true });
+    mount.addEventListener('pointerdown', onDown, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
       ro.disconnect();
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerdown', onDown);
+      io.disconnect();
+      imgEl?.removeEventListener('load', syncTextureFromImage);
+      mount.removeEventListener('pointermove', onMove);
+      mount.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       uniformsRef.current = null;
-      if (canvas.parentNode === mount) mount.removeChild(canvas);
       const ext = gl.getExtension('WEBGL_lose_context');
       if (ext) ext.loseContext();
     };
@@ -505,9 +594,29 @@ const RippleDistortion = ({
   return (
     <div
       ref={mountRef}
-      className={`relative w-full h-full overflow-hidden bg-black [&>canvas]:block [&>canvas]:w-full [&>canvas]:h-full ${className}`.trim()}
+      className={`relative w-full h-full overflow-hidden bg-black ${className}`.trim()}
       style={style}
-    />
+    >
+      {src && (
+        <img
+          ref={imgRef}
+          src={src}
+          alt={alt}
+          width={width}
+          height={height}
+          fetchPriority={fetchPriority}
+          decoding="async"
+          crossOrigin={isCrossOriginSrc(src) ? 'anonymous' : undefined}
+          draggable={false}
+          className="absolute inset-0 block h-full w-full object-cover select-none"
+        />
+      )}
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="pointer-events-none relative z-[1] block h-full w-full opacity-0"
+      />
+    </div>
   );
 };
 

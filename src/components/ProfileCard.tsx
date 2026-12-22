@@ -1,5 +1,5 @@
 import React from "react";
-import HeroImg from "@/assets/heropg.png";
+import HeroImg from "@/assets/heropg.webp";
 import RippleDistortion from "./RippleDistortion";
 
 export const ProfileCard = () => {
@@ -14,6 +14,10 @@ export const ProfileCard = () => {
         <div className="w-full h-full relative rounded-t-[1.25rem] sm:rounded-t-[1.5rem] overflow-hidden">
           <RippleDistortion
             src={HeroImg}
+            alt="Devansh Dhawade portrait"
+            width={800}
+            height={1068}
+            fetchPriority="high"
             brushSize={150}
             strength={0.2}
             swirl={1}

@@ -1,7 +1,7 @@
-import analytics from "@/assets/project-analytics.jpg";
-import ecommerce from "@/assets/project-ecommerce.jpg";
-import chat from "@/assets/project-chat.jpg";
-import devtool from "@/assets/project-devtool.jpg";
+import analytics from "@/assets/project-analytics.webp";
+import ecommerce from "@/assets/project-ecommerce.webp";
+import chat from "@/assets/project-chat.webp";
+import devtool from "@/assets/project-devtool.webp";
 import AnimatedText from "../animatedText";
 
 import {

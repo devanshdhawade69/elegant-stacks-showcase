@@ -1,6 +1,6 @@
 "use client";
 
-import { easeOut, motion } from "motion/react";
+import { easeOut, m } from "motion/react";
 
 interface AnimatedTextProps {
   text: string;
@@ -55,31 +55,32 @@ export default function AnimatedText({
 
   const renderLetters = () => {
     return text.split("").map((char, index) => (
-      <motion.span
+      <m.span
         key={`letter-${index}`}
         variants={itemVariants}
         className="inline-block"
         style={{ whiteSpace: char === " " ? "pre" : "normal" }}>
         {char}
-      </motion.span>
+      </m.span>
     ));
   };
 
   const renderWords = () => {
     return text.split(" ").map((word, index) => (
-      <motion.span key={`word-${index}`} variants={itemVariants} className="mr-2 inline-block">
+      <m.span key={`word-${index}`} variants={itemVariants} className="mr-2 inline-block">
         {word}
-      </motion.span>
+      </m.span>
     ));
   };
 
   return (
-    <motion.div
+    <m.div
       className={className}
       variants={containerVariants}
       initial="hidden"
-      animate="visible">
+      whileInView="visible"
+      viewport={{ once: true, amount: "some" }}>
       {animationType === "letters" ? renderLetters() : renderWords()}
-    </motion.div>
+    </m.div>
   );
 }

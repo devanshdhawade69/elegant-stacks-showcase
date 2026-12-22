@@ -135,8 +135,10 @@ export function OrganicCardImage({
   alt = "Card image",
   className,
   style,
-  height = 208,
-  width = 670,
+  height = 600,
+  width = 960,
+  loading = "lazy",
+  decoding = "async",
   ...props
 }: OrganicCardImageProps) {
   return (
@@ -148,7 +150,9 @@ export function OrganicCardImage({
         className
       )}
       data-slot="organic-card-image"
+      decoding={decoding}
       height={height}
+      loading={loading}
       style={{ animationDelay: "150ms", ...style }}
       width={width}
     />

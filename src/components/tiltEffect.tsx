@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { m, useMotionValue, useSpring, useTransform } from "motion/react";
 
 export type TiltEffectProps = {
   children: React.ReactNode;
@@ -17,6 +17,7 @@ export const TiltEffect: React.FC<TiltEffectProps> = ({
   transitionDuration = 0.5
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const rectRef = useRef({ left: 0, top: 0, width: 1, height: 1 });
   const [elementSize, setElementSize] = useState({ width: 0, height: 0 });
 
   const x = useMotionValue(0);
@@ -37,30 +38,39 @@ export const TiltEffect: React.FC<TiltEffectProps> = ({
     [-tiltFactor, tiltFactor]
   );
 
-  useEffect(() => {
-    const updateSize = () => {
-      if (ref.current) {
-        setElementSize({
-          width: ref.current.offsetWidth,
-          height: ref.current.offsetHeight
-        });
-      }
+  const updateBounds = () => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    rectRef.current = {
+      left: rect.left,
+      top: rect.top,
+      width: Math.max(rect.width, 1),
+      height: Math.max(rect.height, 1)
     };
+    setElementSize((prev) =>
+      prev.width === el.offsetWidth && prev.height === el.offsetHeight
+        ? prev
+        : { width: el.offsetWidth, height: el.offsetHeight }
+    );
+  };
 
-    updateSize();
-    window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
+  useEffect(() => {
+    updateBounds();
+    window.addEventListener("resize", updateBounds, { passive: true });
+    return () => window.removeEventListener("resize", updateBounds);
   }, []);
 
+  const handleMouseEnter = () => {
+    updateBounds();
+  };
+
   const handleMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const mouseX = event.clientX - rect.left;
-    const mouseY = event.clientY - rect.top;
-    const centerX = elementSize.width / 2;
-    const centerY = elementSize.height / 2;
-    x.set(mouseX - centerX);
-    y.set(mouseY - centerY);
+    const { left, top, width, height } = rectRef.current;
+    const mouseX = event.clientX - left;
+    const mouseY = event.clientY - top;
+    x.set(mouseX - width / 2);
+    y.set(mouseY - height / 2);
   };
 
   const handleMouseLeave = () => {
@@ -69,15 +79,16 @@ export const TiltEffect: React.FC<TiltEffectProps> = ({
   };
 
   return (
-    <motion.div
+    <m.div
       ref={ref}
       style={{
         perspective,
         transformStyle: "preserve-3d"
       }}
+      onMouseEnter={handleMouseEnter}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}>
-      <motion.div
+      <m.div
         style={{
           rotateX,
           rotateY
@@ -88,7 +99,7 @@ export const TiltEffect: React.FC<TiltEffectProps> = ({
           ...springConfig
         }}>
         {children}
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 };
