@@ -1,7 +1,13 @@
-import analytics from "@/assets/project-analytics.webp";
-import ecommerce from "@/assets/project-ecommerce.webp";
-import chat from "@/assets/project-chat.webp";
-import devtool from "@/assets/project-devtool.webp";
+import { ExternalLink, Github } from "lucide-react";
+
+import omnichannelImg from "@/assets/projects/omnichannel-retail.webp";
+import packsmartImg from "@/assets/projects/packsmart-ai.webp";
+import vcoinImg from "@/assets/projects/vcoin-wallet.webp";
+import foodDelImg from "@/assets/projects/food-del.webp";
+import dsaImg from "@/assets/projects/dsa-visualizer.webp";
+import neuralSyncImg from "@/assets/projects/neural-sync.webp";
+import spotifyEnergyImg from "@/assets/projects/spotify-energy.webp";
+import flightDeckImg from "@/assets/projects/flight-deck.webp";
 import AnimatedText from "../animatedText";
 
 import {
@@ -12,103 +18,169 @@ import {
   OrganicCardEyebrow,
   OrganicCardFooter,
   OrganicCardFooterIcon,
-  OrganicCardFooterLabel,
   OrganicCardImage,
   OrganicCardTitle,
 } from "@/components/ui/organic-card";
 
 type Project = {
   name: string;
-  image: string;
-  problem: string;
-  stack: string[];
-  impact: string;
-  color: string;
   category: string;
+  image: string;
+  intro: string;
+  highlights: string;
+  stack: string[];
+  liveUrl: string;
+  githubUrl: string;
+  color: string;
 };
 
 const projects: Project[] = [
   {
-    name: "Lumen Analytics",
-    category: "SaaS Dashboard",
-    image: analytics,
-    problem: "SaaS teams drowning in disconnected dashboards with no single source of truth.",
-    stack: ["Next.js", "tRPC", "Postgres", "ClickHouse"],
-    impact: "Cut reporting time by 74% across 40+ customer accounts in the first quarter.",
+    name: "FlipStore — Retail Intelligence",
+    category: "E-Commerce & ML Intelligence",
+    image: omnichannelImg,
+    intro:
+      "Omnichannel e-commerce storefront paired with an end-to-end OLAP & ML executive intelligence hub backed by a MySQL Star Schema ETL pipeline.",
+    highlights:
+      "Linear regression forecasting (R² = 0.894 across 12,480 records), Decision Tree retention prediction (94.6% accuracy), and 36 Apriori cross-sell rules (4.82× peak lift).",
+    stack: ["React", "TypeScript", "Vite", "Tailwind CSS", "Flask", "MySQL", "scikit-learn"],
+    liveUrl: "https://omnichannel-retail-customer-intelli.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/Omnichannel-Retail-Customer-Intelligence-Hub",
     color: "#f2efe8",
   },
   {
-    name: "Marée Storefront",
-    category: "E-commerce",
-    image: ecommerce,
-    problem: "Boutique merchants needed a fast, themable storefront without Shopify lock-in.",
-    stack: ["Remix", "Stripe", "Sanity"],
-    impact: "Lifted conversion 3.2× and shipped 12 brand sites on the same engine.",
+    name: "PackSmart AI",
+    category: "AI & Packaging Engineering",
+    image: packsmartImg,
+    intro:
+      "Client-side food packaging optimization engine matching commodities to barrier materials from physico-chemical, storage, and transit parameters with zero backend.",
+    highlights:
+      "Covers 110 food commodities across 12 categories and 24 packaging materials using a deterministic 9-factor weighted scoring engine and 11-parameter comparison table.",
+    stack: ["React", "Vite", "Tailwind CSS", "Base UI", "ReUI", "Oxlint"],
+    liveUrl: "https://pack-smart-ai-rho.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/PackSmart-AI",
     color: "#f2efe8",
   },
   {
-    name: "Salon Realtime",
-    category: "Realtime Infrastructure",
-    image: chat,
-    problem: "Distributed agencies needed durable group chat with searchable history.",
-    stack: ["Node", "Fastify", "Redis", "Postgres"],
-    impact: "Sustains 12k concurrent sockets per region with p99 < 80ms.",
+    name: "V-Pay (V-Coin Wallet)",
+    category: "Campus FinTech",
+    image: vcoinImg,
+    intro:
+      "Role-based digital campus wallet and cashless payment dashboard unifying login, PIN setup, student wallets, vendor menus, and admin controls.",
+    highlights:
+      "Multi-role workflows (Student, Vendor, Admin) pre-seeded with 80 student accounts, vendor menu ordering data, and Vercel Analytics & Speed Insights.",
+    stack: ["React", "TypeScript", "Tailwind CSS", "React Query", "Recharts", "Zod"],
+    liveUrl: "https://vcoin-campus-dash-latest.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/vcoin-campus-dash-latest",
     color: "#f2efe8",
   },
   {
-    name: "Forge CLI",
-    category: "Developer Tooling",
-    image: devtool,
-    problem: "Internal teams kept rewriting the same scaffolding scripts every quarter.",
-    stack: ["TypeScript", "Bun", "Turbo"],
-    impact: "Adopted by 9 squads — onboarding a new repo dropped from 2 days to 20 minutes.",
+    name: "Tomato — Food Delivery",
+    category: "Full-Stack MERN",
+    image: foodDelImg,
+    intro:
+      "Three-part MERN food ordering platform featuring a customer menu storefront, admin portal, and REST API backend for end-to-end delivery workflows.",
+    highlights:
+      "Category-filtered menu discovery, cart and order tracking, JWT + bcrypt authentication, Multer media uploads, MongoDB persistence, and Stripe checkout.",
+    stack: ["React", "Node.js", "Express", "MongoDB", "Stripe", "JWT"],
+    liveUrl: "https://food-del-seven-jet.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/food-del",
     color: "#f2efe8",
   },
   {
-    name: "Echo Forms",
-    category: "Edge Computing",
-    image: analytics,
-    problem: "Marketing teams struggled to embed dynamic, high-converting forms on edge networks.",
-    stack: ["React", "Tailwind", "Cloudflare Workers"],
-    impact: "Increased form completion rates by 42% across 2.5M monthly visits.",
+    name: "DSA Visualizer",
+    category: "Interactive EdTech",
+    image: dsaImg,
+    intro:
+      "Interactive Data Structures & Algorithms learning platform pairing real-time step animations with complete C implementations and complexity analysis.",
+    highlights:
+      "Six interactive modules covering Stack, Queue, Linked List, Doubly Linked List, Sorting (Bubble to Merge/Quick), and Searching (Linear & Binary).",
+    stack: ["React", "TypeScript", "Vite", "Tailwind CSS", "shadcn/ui", "Recharts"],
+    liveUrl: "https://c-dsa-playground-new.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/c-dsa-playground-new",
     color: "#f2efe8",
   },
   {
-    name: "Nexus Flow",
-    category: "Workflow Automation",
-    image: chat,
-    problem: "Support ops lacked a visual builder for triaging complex multi-stage tickets.",
-    stack: ["Vue", "Node.js", "MongoDB", "RabbitMQ"],
-    impact: "Reduced manual ticket routing by 85% and saved ops team 40 hours weekly.",
+    name: "NEURAL_SYNC 2026",
+    category: "Next.js 15 Showcase",
+    image: neuralSyncImg,
+    intro:
+      "Animated 48-hour decentralized hackathon and builder showcase built on Next.js App Router with Neural AI, Web3 Cyber-Sec, and DeFi tracks.",
+    highlights:
+      "Combines scroll-driven Framer Motion choreography, Lottie runtime animations, custom CSS design tokens, and dedicated bounty and tutorial sections.",
+    stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Framer Motion", "Lottie"],
+    liveUrl: "https://bew-app.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/bewApp",
+    color: "#f2efe8",
+  },
+  {
+    name: "Spotify Energy — Fuel The Beat",
+    category: "Brand Product Concept",
+    image: spotifyEnergyImg,
+    intro:
+      "Figma-to-React concept beverage landing page pairing interactive product flavor cards and nutritional facts with a bold sound-inspired visual identity.",
+    highlights:
+      "Interactive multi-flavor product showcase (Lime, Blueberry Bass, Raspberry Rhythm, Pineapple Pop, Orange Overture) with Motion transitions and confetti feedback.",
+    stack: ["React", "Vite", "Tailwind CSS", "MUI", "Motion", "Vercel Analytics"],
+    liveUrl: "https://energy-drink-landing-page-lpg2.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/energy-drink-landing-page-lpg2",
+    color: "#f2efe8",
+  },
+  {
+    name: "Flight Deck Navigator",
+    category: "3D WebGL Portfolio",
+    image: flightDeckImg,
+    intro:
+      "Multi-page commercial airline pilot portfolio (Level 2 in a 3-tier aviation series) showcasing credentials, flight logbooks, and global route coverage.",
+    highlights:
+      "Interactive rotatable 3D WebGL flight-routes globe built with Three.js & React Three Fiber across 5 dedicated routes and 5,000+ logged flight hours.",
+    stack: ["React", "TypeScript", "Three.js", "React Three Fiber", "Framer Motion"],
+    liveUrl: "https://flight-deck-navigator-level-2.vercel.app/",
+    githubUrl: "https://github.com/devanshdhawade69/flight-deck-navigator-level-2",
     color: "#f2efe8",
   },
 ];
 
 function Card({ project }: { project: Project }) {
   return (
-    <OrganicCard backgroundColor={project.color} href="#">
+    <OrganicCard backgroundColor={project.color}>
       <OrganicCardBody>
         <div>
-          <OrganicCardImage
-            alt={`${project.name} screenshot`}
-            className="mb-5 h-[240px] animate-none opacity-100 sm:h-[300px]"
-            src={project.image}
-          />
-          <OrganicCardEyebrow className="animate-none opacity-100">
+          <a
+            href={project.liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block"
+            aria-label={`Open ${project.name} live site`}
+          >
+            <OrganicCardImage
+              alt={`${project.name} preview`}
+              className="mb-5 h-[240px] animate-none object-top opacity-100 sm:h-[300px]"
+              src={project.image}
+            />
+          </a>
+          <OrganicCardEyebrow className="animate-none text-neutral-600 opacity-100">
             {project.category}
           </OrganicCardEyebrow>
-          <OrganicCardTitle className="animate-none opacity-100 text-black">
-            {project.name}
+          <OrganicCardTitle className="animate-none text-black opacity-100">
+            <a
+              href={project.liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
+              {project.name}
+            </a>
           </OrganicCardTitle>
-          <OrganicCardDescription className="w-11/12 animate-none opacity-100">
+          <OrganicCardDescription className="w-11/12 animate-none text-neutral-700 opacity-100">
             <div className="space-y-4 mt-2">
               <div>
-                <span className="font-semibold text-black block mb-1">Problem: </span>
-                {project.problem}
+                <span className="font-semibold text-black block mb-1">Overview: </span>
+                {project.intro}
               </div>
               <div>
-                <span className="font-semibold text-black block mb-1">Impact: </span>
-                {project.impact}
+                <span className="font-semibold text-black block mb-1">Highlights: </span>
+                {project.highlights}
               </div>
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {project.stack.map((t) => (
@@ -128,10 +200,34 @@ function Card({ project }: { project: Project }) {
       <OrganicCardBand />
 
       <OrganicCardFooter>
-        <OrganicCardFooterLabel className="animate-none opacity-100">
-          View Case Study
-        </OrganicCardFooterLabel>
-        <OrganicCardFooterIcon className="animate-none opacity-100" />
+        <div className="flex items-center gap-4">
+          <a
+            href={project.liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-medium text-sm sm:text-base text-black hover:underline"
+          >
+            Visit Live Site
+            <ExternalLink className="size-3.5" />
+          </a>
+          <a
+            href={project.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-medium text-sm sm:text-base text-black/70 hover:text-black hover:underline"
+          >
+            <Github className="size-3.5" />
+            GitHub
+          </a>
+        </div>
+        <a
+          href={project.liveUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${project.name} live site`}
+        >
+          <OrganicCardFooterIcon className="animate-none opacity-100" />
+        </a>
       </OrganicCardFooter>
     </OrganicCard>
   );
